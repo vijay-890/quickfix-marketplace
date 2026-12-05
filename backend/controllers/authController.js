@@ -36,10 +36,15 @@ const safeUser = (user) => ({
   avatar: user.avatar,
 });
 const signAccessToken = (user, sessionId) =>
-  jwt.sign({ sub: String(user._id), role: user.role, sid: String(sessionId) }, process.env.JWT_SECRET, {
+  jwt.sign(
+    { sub: String(user._id), role: user.role, sid: String(sessionId) },
+    process.env.JWT_SECRET,
+    {
     algorithm: 'HS256',
-    expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
-  });
+      algorithm: 'HS256',
+      expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+    },
+  );
 const issueSession = async (user, res) => {
   const refreshToken = randomBytes(48).toString('hex');
   const csrfToken = randomBytes(32).toString('hex');
@@ -64,7 +69,9 @@ const verifyCsrf = (session, req) => {
   if (!supplied || !/^[a-f0-9]{64}$/i.test(supplied)) return false;
   const expectedHash = Buffer.from(session.csrfHash, 'hex');
   const suppliedHash = Buffer.from(hashValue(supplied), 'hex');
-  return expectedHash.length === suppliedHash.length && timingSafeEqual(expectedHash, suppliedHash);
+  return (
+    expectedHash.length === suppliedHash.length && timingSafeEqual(expectedHash, suppliedHash)
+  );
 };
 
 // Tanglish: Pudhu user validate panni customer/provider account create pannum.
