@@ -2,6 +2,7 @@
 
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import RefreshSession from '../models/RefreshSession.js';
 import Message from '../models/Message.js';
 import { assertConversationMember, persistMessage } from '../controllers/chatController.js';
 import { setIO, emitAll, emitUser } from '../services/realtime.js';
@@ -13,10 +14,22 @@ export function configureSockets(io) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('Authentication required'));
       const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-      if (typeof payload.sub !== 'string' || !/^[a-f\d]{24}$/i.test(payload.sub))
+      if (
+        typeof payload.sub !== 'string' ||
+        !/^[a-f\d]{24}$/i.test(payload.sub) ||
+        typeof payload.sid !== 'string' ||
+        !/^[a-f\d]{24}$/i.test(payload.sid)
+      )
         return next(new Error('Invalid or expired session'));
       const user = await User.findById(payload.sub);
       if (!user?.isActive) return next(new Error('Account unavailable'));
+      const session = await RefreshSession.exists({
+        _id: payload.sid,
+        user: user._id,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      });
+      if (!session) return next(new Error('Session signed out or expired'));
       socket.user = { _id: user._id, name: user.name, role: user.role };
       socket.data.user = { id: String(user._id), role: user.role };
       next();
