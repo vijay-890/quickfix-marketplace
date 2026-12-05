@@ -43,13 +43,16 @@ export function configureSockets(io) {
     const userId = String(socket.user._id);
     socket.use(async (_packet, next) => {
       try {
-        const activeSession = await RefreshSession.exists({
-          _id: socket.data.sessionId,
-          user: socket.user._id,
-          revokedAt: null,
-          expiresAt: { $gt: new Date() },
-        });
-        if (!activeSession) {
+        const [activeSession, activeUser] = await Promise.all([
+          RefreshSession.exists({
+            _id: socket.data.sessionId,
+            user: socket.user._id,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() },
+          }),
+          User.exists({ _id: socket.user._id, isActive: true }),
+        ]);
+        if (!activeSession || !activeUser) {
           socket.disconnect(true);
           return next(new Error('Session signed out or expired'));
         }
