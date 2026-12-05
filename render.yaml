@@ -11,8 +11,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: JWT_EXPIRES_IN
-        value: 7d
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_DAYS
+        value: '7'
       - key: MAX_UPLOAD_MB
         value: '5'
       - key: JWT_SECRET
