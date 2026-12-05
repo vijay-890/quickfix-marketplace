@@ -2,7 +2,14 @@
 
 import { Router } from 'express';
 import { body, param } from 'express-validator';
-import { register, login, refresh, logout, me, updateMe } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  refresh,
+  logout,
+  me,
+  updateMe,
+} from '../controllers/authController.js';
 import * as categories from '../controllers/categoryController.js';
 import * as providers from '../controllers/providerController.js';
 import * as requests from '../controllers/requestController.js';
