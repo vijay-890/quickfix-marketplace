@@ -32,6 +32,7 @@ export function configureSockets(io) {
       if (!session) return next(new Error('Session signed out or expired'));
       socket.user = { _id: user._id, name: user.name, role: user.role };
       socket.data.user = { id: String(user._id), role: user.role };
+      socket.data.sessionId = payload.sid;
       next();
     } catch {
       next(new Error('Invalid or expired session'));
@@ -40,6 +41,23 @@ export function configureSockets(io) {
 
   io.on('connection', (socket) => {
     const userId = String(socket.user._id);
+    socket.use(async (_packet, next) => {
+      try {
+        const activeSession = await RefreshSession.exists({
+          _id: socket.data.sessionId,
+          user: socket.user._id,
+          revokedAt: null,
+          expiresAt: { $gt: new Date() },
+        });
+        if (!activeSession) {
+          socket.disconnect(true);
+          return next(new Error('Session signed out or expired'));
+        }
+        next();
+      } catch (error) {
+        next(error);
+      }
+    });
     socket.join(`user:${userId}`);
     socket.on('presence:request', async (_data, acknowledge = () => {}) => {
       const activeSockets = await io.fetchSockets();
