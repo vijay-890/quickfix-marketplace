@@ -108,7 +108,7 @@ If startup reports that MongoDB is unavailable, start the MongoDB service on Win
 
 All successful API responses use `{ "success": true, "message": "…", "data": … }`; errors use `{ "success": false, "message": "…" }`. Authenticated routes accept `Authorization: Bearer <token>`.
 
-Login and registration return a short-lived access token in JSON and set a rotating refresh token in an HttpOnly cookie. The browser sends the cookie only to the auth endpoints; the frontend also sends the matching `X-CSRF-Token` header. The refresh endpoint rotates the refresh token and CSRF token. Logout revokes the current refresh session and clears the cookie. Refresh token hashes (not raw refresh tokens) are stored in MongoDB and expire automatically. Frontend API requests retry once after refreshing an expired access token.
+Login and registration return a short-lived access token in JSON and set a rotating refresh token in an HttpOnly cookie. The browser sends the cookie only to the auth endpoints; the frontend also sends the matching `X-CSRF-Token` header. The refresh endpoint rotates the refresh token and CSRF token. Logout revokes the current session, so its access token is rejected immediately by protected REST routes and Socket.IO event checks. Refresh token hashes (not raw refresh tokens) are stored in MongoDB and expire automatically. Frontend API requests retry once after refreshing an expired access token. Existing users will need to sign in once after this session-format change is deployed.
 
 | Area | Routes |
 | --- | --- |
