@@ -36,12 +36,7 @@ api.interceptors.response.use(
       '/auth/refresh',
       '/auth/logout',
     ].some((path) => url.includes(path));
-    if (
-      error.response?.status !== 401 ||
-      !original ||
-      original._retry ||
-      isAuthEndpoint
-    )
+    if (error.response?.status !== 401 || !original || original._retry || isAuthEndpoint)
       return Promise.reject(error);
 
     original._retry = true;
