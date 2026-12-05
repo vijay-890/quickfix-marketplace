@@ -17,7 +17,8 @@ const safeUser = (user) => ({
   avatar: user.avatar,
 });
 const signToken = (user) =>
-  jwt.sign({ sub: user._id, role: user.role }, process.env.JWT_SECRET, {
+  jwt.sign({ sub: String(user._id), role: user.role }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 // Tanglish: Pudhu user validate panni customer/provider account create pannum.
@@ -31,7 +32,7 @@ export const register = asyncHandler(async (req, res) => {
   if (safeRole === 'PROVIDER') await ProviderProfile.create({ user: user._id });
   ok(res, { user: safeUser(user), token: signToken(user) }, 'Your QuickFix account is ready', 201);
 });
-// Tanglish: Credentials verify panni session cookie set pannum.
+// Tanglish: Credentials verify panni JWT token response-la return pannum.
 export const login = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email.toLowerCase() }).select('+password');
   if (!user || !(await user.verifyPassword(req.body.password)))
