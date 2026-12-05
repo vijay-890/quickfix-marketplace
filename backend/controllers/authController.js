@@ -40,7 +40,6 @@ const signAccessToken = (user, sessionId) =>
     { sub: String(user._id), role: user.role, sid: String(sessionId) },
     process.env.JWT_SECRET,
     {
-    algorithm: 'HS256',
       algorithm: 'HS256',
       expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
     },
@@ -115,7 +114,10 @@ export const refresh = asyncHandler(async (req, res) => {
   }
   // A revoked token may be a parallel refresh request; don't clear a newer cookie.
   if (session.revokedAt)
-    throw new AppError('This refresh token has already been used. Please retry or sign in again.', 401);
+    throw new AppError(
+      'This refresh token has already been used. Please retry or sign in again.',
+      401,
+    );
   if (!verifyCsrf(session, req)) throw new AppError('Session security check failed. Please retry.', 403);
 
   const nextRefreshToken = randomBytes(48).toString('hex');
@@ -127,7 +129,10 @@ export const refresh = asyncHandler(async (req, res) => {
     { new: true },
   );
   if (!revoked)
-    throw new AppError('This refresh token has already been used. Please retry or sign in again.', 401);
+    throw new AppError(
+      'This refresh token has already been used. Please retry or sign in again.',
+      401,
+    );
   const nextSession = await RefreshSession.create({
     user: session.user._id,
     tokenHash: nextHash,
