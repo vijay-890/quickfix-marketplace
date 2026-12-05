@@ -35,22 +35,22 @@ const safeUser = (user) => ({
   phone: user.phone,
   avatar: user.avatar,
 });
-const signAccessToken = (user) =>
-  jwt.sign({ sub: String(user._id), role: user.role }, process.env.JWT_SECRET, {
+const signAccessToken = (user, sessionId) =>
+  jwt.sign({ sub: String(user._id), role: user.role, sid: String(sessionId) }, process.env.JWT_SECRET, {
     algorithm: 'HS256',
     expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   });
 const issueSession = async (user, res) => {
   const refreshToken = randomBytes(48).toString('hex');
   const csrfToken = randomBytes(32).toString('hex');
-  await RefreshSession.create({
+  const session = await RefreshSession.create({
     user: user._id,
     tokenHash: hashValue(refreshToken),
     csrfHash: hashValue(csrfToken),
     expiresAt: new Date(Date.now() + refreshMaxAge),
   });
   res.cookie(REFRESH_COOKIE, refreshToken, cookieOptions());
-  return { token: signAccessToken(user), csrfToken };
+  return { token: signAccessToken(user, session._id), csrfToken };
 };
 const clearRefreshCookie = (res) =>
   res.clearCookie(REFRESH_COOKIE, {
@@ -121,7 +121,7 @@ export const refresh = asyncHandler(async (req, res) => {
     clearRefreshCookie(res);
     throw new AppError('This session has already been used. Please sign in again.', 401);
   }
-  await RefreshSession.create({
+  const nextSession = await RefreshSession.create({
     user: session.user._id,
     tokenHash: nextHash,
     csrfHash: hashValue(nextCsrfToken),
@@ -130,7 +130,7 @@ export const refresh = asyncHandler(async (req, res) => {
   res.cookie(REFRESH_COOKIE, nextRefreshToken, cookieOptions());
   ok(
     res,
-    { token: signAccessToken(session.user), csrfToken: nextCsrfToken },
+    { token: signAccessToken(session.user, nextSession._id), csrfToken: nextCsrfToken },
     'Session refreshed',
   );
 });
