@@ -21,6 +21,17 @@ export function AuthProvider({ children }) {
     setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), 4000);
   };
   useEffect(() => {
+    const expireSession = () => {
+      localStorage.removeItem('quickfix_token');
+      localStorage.removeItem('quickfix_csrf');
+      setToken(null);
+      setUser(null);
+      setProfile(null);
+    };
+    window.addEventListener('quickfix:session-expired', expireSession);
+    return () => window.removeEventListener('quickfix:session-expired', expireSession);
+  }, []);
+  useEffect(() => {
     if (!token) {
       setUser(null);
       setProfile(null);
@@ -58,7 +69,7 @@ export function AuthProvider({ children }) {
       return;
     }
     const client = io(API_ORIGIN || window.location.origin, {
-      auth: { token },
+      auth: (callback) => callback({ token: localStorage.getItem('quickfix_token') }),
       transports: ['websocket', 'polling'],
       reconnection: true,
     });
@@ -74,7 +85,22 @@ export function AuthProvider({ children }) {
       if (notification.type === 'NEW_MESSAGE')
         toast(`${notification.actor?.name || 'A pro'} sent you a message`, 'info');
     });
-    client.on('connect_error', () => {});
+    let refreshingSocket = false;
+    client.on('connect_error', (error) => {
+      if (refreshingSocket || !/invalid|expired|authentication/i.test(error.message || '')) return;
+      refreshingSocket = true;
+      api
+        .post('/auth/refresh')
+        .then(({ data }) => {
+          localStorage.setItem('quickfix_token', data.data.token);
+          localStorage.setItem('quickfix_csrf', data.data.csrfToken);
+          client.connect();
+        })
+        .catch(() => window.dispatchEvent(new Event('quickfix:session-expired')))
+        .finally(() => {
+          refreshingSocket = false;
+        });
+    });
     setSocket(client);
     api
       .get('/notifications/count')
@@ -88,6 +114,7 @@ export function AuthProvider({ children }) {
   const login = async (credentials) => {
     const { data } = await api.post('/auth/login', credentials);
     localStorage.setItem('quickfix_token', data.data.token);
+    localStorage.setItem('quickfix_csrf', data.data.csrfToken);
     setToken(data.data.token);
     setUser(data.data.user);
     setReady(true);
@@ -101,12 +128,17 @@ export function AuthProvider({ children }) {
     setReady(true);
     return data.data.user;
   };
-  const logout = () => {
-    localStorage.removeItem('quickfix_token');
-    setToken(null);
-    setUser(null);
-    setProfile(null);
-    socket?.disconnect();
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      localStorage.removeItem('quickfix_token');
+      localStorage.removeItem('quickfix_csrf');
+      setToken(null);
+      setUser(null);
+      setProfile(null);
+      socket?.disconnect();
+    }
   };
   const refreshMe = async () => {
     const { data } = await api.get('/auth/me');
