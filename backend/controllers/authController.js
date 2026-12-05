@@ -100,13 +100,15 @@ export const refresh = asyncHandler(async (req, res) => {
   }
   const session = await RefreshSession.findOne({
     tokenHash: hashValue(rawToken),
-    revokedAt: null,
     expiresAt: { $gt: new Date() },
   }).populate('user');
   if (!session || !session.user?.isActive) {
     clearRefreshCookie(res);
     throw new AppError('Your session has expired. Please sign in again.', 401);
   }
+  // A revoked token may be a parallel refresh request; don't clear a newer cookie.
+  if (session.revokedAt)
+    throw new AppError('This refresh token has already been used. Please retry or sign in again.', 401);
   if (!verifyCsrf(session, req)) throw new AppError('Session security check failed. Please retry.', 403);
 
   const nextRefreshToken = randomBytes(48).toString('hex');
@@ -117,10 +119,8 @@ export const refresh = asyncHandler(async (req, res) => {
     { $set: { revokedAt: new Date(), replacedByHash: nextHash } },
     { new: true },
   );
-  if (!revoked) {
-    clearRefreshCookie(res);
-    throw new AppError('This session has already been used. Please sign in again.', 401);
-  }
+  if (!revoked)
+    throw new AppError('This refresh token has already been used. Please retry or sign in again.', 401);
   const nextSession = await RefreshSession.create({
     user: session.user._id,
     tokenHash: nextHash,
