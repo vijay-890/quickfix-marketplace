@@ -12,7 +12,9 @@ export function configureSockets(io) {
     try {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('Authentication required'));
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (typeof payload.sub !== 'string' || !/^[a-f\d]{24}$/i.test(payload.sub))
+        return next(new Error('Invalid or expired session'));
       const user = await User.findById(payload.sub);
       if (!user?.isActive) return next(new Error('Account unavailable'));
       socket.user = { _id: user._id, name: user.name, role: user.role };
