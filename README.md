@@ -29,8 +29,8 @@ frontend/src/       React app, pages, layouts, context, API client and styles
 backend/config/    MongoDB connection
 backend/controllers/ API handlers and business workflows
 backend/middleware/ authentication, validation, and errors
-backend/models/    User, ProviderProfile, ServiceCategory, ServiceRequest,
-                  Conversation, Message, Notification, Review
+backend/models/    User, RefreshSession, ProviderProfile, ServiceCategory,
+                  ServiceRequest, Conversation, Message, Notification, Review
 backend/routes/    REST route definitions
 backend/services/  notifications, request workflow, realtime event access
 backend/sockets/   authenticated Socket.IO event handlers
@@ -56,7 +56,7 @@ PowerShell can create a random secret:
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Paste that value into `JWT_SECRET`. Do not commit `.env`.
+Paste that value into `JWT_SECRET`. Access tokens expire after 15 minutes by default; refresh sessions last 7 days and rotate on use. Do not commit `.env`.
 
 ## Start the app
 
@@ -108,9 +108,11 @@ If startup reports that MongoDB is unavailable, start the MongoDB service on Win
 
 All successful API responses use `{ "success": true, "message": "…", "data": … }`; errors use `{ "success": false, "message": "…" }`. Authenticated routes accept `Authorization: Bearer <token>`.
 
+Login and registration return a short-lived access token in JSON and set a rotating refresh token in an HttpOnly cookie. The browser sends the cookie only to the auth endpoints; the frontend also sends the matching `X-CSRF-Token` header. The refresh endpoint rotates the refresh token and CSRF token. Logout revokes the current session, so its access token is rejected immediately by protected REST routes and Socket.IO event checks. Refresh token hashes (not raw refresh tokens) are stored in MongoDB and expire automatically. Frontend API requests retry once after refreshing an expired access token. Existing users will need to sign in once after this session-format change is deployed.
+
 | Area | Routes |
 | --- | --- |
-| Auth/profile | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PATCH /api/users/me` |
+| Auth/profile | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/users/me` |
 | Catalogue/providers | `GET /api/services`, `GET /api/providers?category=&location=&rating=&minRate=&maxRate=` |
 | Requests | `POST/GET /api/requests`, `GET /api/requests/:id`, provider `POST /accept` and `/reject`, `PATCH /status`, customer `POST /cancel` |
 | Chat | `GET /api/conversations`, `GET /api/conversations/:id/messages`, `POST /api/conversations/:id/messages`, `POST /api/conversations/:id/read` |
