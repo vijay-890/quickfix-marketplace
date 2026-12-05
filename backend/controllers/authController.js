@@ -118,7 +118,8 @@ export const refresh = asyncHandler(async (req, res) => {
       'This refresh token has already been used. Please retry or sign in again.',
       401,
     );
-  if (!verifyCsrf(session, req)) throw new AppError('Session security check failed. Please retry.', 403);
+  if (!verifyCsrf(session, req))
+    throw new AppError('Session security check failed. Please retry.', 403);
 
   const nextRefreshToken = randomBytes(48).toString('hex');
   const nextCsrfToken = randomBytes(32).toString('hex');
