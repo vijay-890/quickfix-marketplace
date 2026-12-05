@@ -131,6 +131,8 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       await api.post('/auth/logout');
+    } catch {
+      // Local sign-out must still complete if the network is unavailable.
     } finally {
       localStorage.removeItem('quickfix_token');
       localStorage.removeItem('quickfix_csrf');
