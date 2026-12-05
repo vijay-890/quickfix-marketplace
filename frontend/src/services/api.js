@@ -30,10 +30,18 @@ api.interceptors.response.use(
   async (error) => {
     const original = error.config;
     const url = original?.url || '';
-    const isAuthEndpoint = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'].some(
-      (path) => url.includes(path),
-    );
-    if (error.response?.status !== 401 || !original || original._retry || isAuthEndpoint)
+    const isAuthEndpoint = [
+      '/auth/login',
+      '/auth/register',
+      '/auth/refresh',
+      '/auth/logout',
+    ].some((path) => url.includes(path));
+    if (
+      error.response?.status !== 401 ||
+      !original ||
+      original._retry ||
+      isAuthEndpoint
+    )
       return Promise.reject(error);
 
     original._retry = true;
