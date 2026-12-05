@@ -87,11 +87,7 @@ export function AuthProvider({ children }) {
     });
     let refreshingSocket = false;
     client.on('connect_error', (error) => {
-      if (
-        refreshingSocket ||
-        !/invalid|expired|authentication/i.test(error.message || '')
-      )
-        return;
+      if (refreshingSocket || !/invalid|expired|authentication/i.test(error.message || '')) return;
       refreshingSocket = true;
       api
         .post('/auth/refresh')
