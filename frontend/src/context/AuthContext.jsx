@@ -123,6 +123,7 @@ export function AuthProvider({ children }) {
   const register = async (values) => {
     const { data } = await api.post('/auth/register', values);
     localStorage.setItem('quickfix_token', data.data.token);
+    localStorage.setItem('quickfix_csrf', data.data.csrfToken);
     setToken(data.data.token);
     setUser(data.data.user);
     setReady(true);
